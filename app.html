@@ -1430,6 +1430,8 @@ ${fotosPrint}
   ${cf('Delegado',r.delegado_restituiu,true)}
 </div>
 
+${r.observacoes?`<div class="sec">Observações</div><div style="font-size:11px;line-height:1.7;padding:6px 0;color:#333">${r.observacoes}</div>`:''}
+
 <div class="assinaturas">
   <div class="ass-linha">Delegado(a) responsável</div>
   <div class="ass-linha">Data e carimbo</div>
