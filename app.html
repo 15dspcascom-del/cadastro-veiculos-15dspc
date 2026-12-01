@@ -306,9 +306,22 @@ tr:hover td{background:var(--bg)}
       <div class="sec-title">E) Dados da Polícia Civil</div>
       <div class="form-grid">
         <div class="field"><label>Delegacia de origem</label><input type="text" id="del-origem"></div>
-        <div class="field"><label>Local do depósito</label><input type="text" id="deposito"></div>
+        <div class="field"><label>Local do depósito</label>
+          <select id="deposito">
+            <option value="">— Selecione —</option>
+            <option value="15ª DSPC Central – Patos">15ª DSPC Central – Patos</option>
+            <option value="DRF">DRF</option>
+            <option value="DHE">DHE</option>
+            <option value="São Mamede">São Mamede</option>
+            <option value="Santa Luzia">Santa Luzia</option>
+            <option value="Teixeira">Teixeira</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+        <div class="field" id="deposito-outros-wrap" style="display:none"><label>Especificar outro local</label><input type="text" id="deposito-outros" placeholder="Informe o local..."></div>
       </div>
       <div class="field" style="margin-top:14px"><label>Delegado responsável pelo recebimento</label><input type="text" id="del-recebimento"></div>
+      <script>document.getElementById('deposito').addEventListener('change',function(){document.getElementById('deposito-outros-wrap').style.display=this.value==='Outros'?'block':'none';if(this.value!=='Outros')document.getElementById('deposito-outros').value='';});</script>
       <div class="form-grid-2" style="margin-top:14px">
         <div class="field"><label>Encaminhado à delegacia de origem em</label><input type="date" id="data-enc-origem"></div>
         <div class="field"><label>Nº do IP/TCO/BOC/BO</label><input type="text" id="num-proc"></div>
@@ -392,7 +405,25 @@ tr:hover td{background:var(--bg)}
           <label style="font-size:11px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px">Data específica</label>
           <input type="date" id="filtro-data" onchange="carregarLista()" style="font-size:13px">
         </div>
+        <div>
+          <label style="font-size:11px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px">📍 Pátio / Depósito</label>
+          <select id="filtro-patio" onchange="carregarLista()" style="font-size:13px">
+            <option value="">Todos os locais</option>
+            <option value="15ª DSPC Central – Patos">15ª DSPC Central – Patos</option>
+            <option value="DRF">DRF</option>
+            <option value="DHE">DHE</option>
+            <option value="São Mamede">São Mamede</option>
+            <option value="Santa Luzia">Santa Luzia</option>
+            <option value="Teixeira">Teixeira</option>
+            <option value="__outros__">Outros</option>
+          </select>
+        </div>
       </div>
+    </div>
+    <!-- Painel pendentes de encaminhamento -->
+    <div id="painel-pendentes" style="display:none;background:#fffbeb;border:1px solid #fcd34d;border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:1rem">
+      <div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#92400e;margin-bottom:.5rem">⚠️ Pendentes de encaminhamento à delegacia de origem</div>
+      <div id="painel-pendentes-conteudo" style="font-size:13px;color:#78350f"></div>
     </div>
     <div style="display:flex;justify-content:flex-end;margin-bottom:.75rem">
       <button class="btn btn-primary" onclick="exportarCSV()">⬇ Exportar CSV</button>
@@ -1073,7 +1104,7 @@ let _salvandoEmAndamento = false; async function salvar(){   if(_salvandoEmAndam
     orgao:getChecks(),pericia_sol:getRadio('pericia-sol'),pericia_real:getRadio('pericia-real'),
     qual_pericia:document.getElementById('qual-pericia').value,
     data_pericia:document.getElementById('data-pericia').value||null,
-    delegacia_origem:document.getElementById('del-origem').value,local_deposito:document.getElementById('deposito').value,
+    delegacia_origem:document.getElementById('del-origem').value,local_deposito:(document.getElementById('deposito').value==='Outros'?document.getElementById('deposito-outros').value:document.getElementById('deposito').value),
     delegado_recebimento:document.getElementById('del-recebimento').value,
     data_enc_origem:document.getElementById('data-enc-origem').value||null,
     num_procedimento:document.getElementById('num-proc').value,num_processo:document.getElementById('num-processo').value,
@@ -1113,9 +1144,10 @@ let _salvandoEmAndamento = false; async function salvar(){   if(_salvandoEmAndam
 }
 
 function limpar(){
-  ['seq','ano','marca','modelo','ano-veiculo','placa','cor','chassi','renavam','proprietario','local-ap','motivacao','pessoa','qual-pericia','data-pericia','del-origem','deposito','del-recebimento','data-enc-origem','num-proc','num-processo','data-dest','quem-recebeu','del-restituiu','data-ap','observacoes'].forEach(id=>{
+  ['seq','ano','marca','modelo','ano-veiculo','placa','cor','chassi','renavam','proprietario','local-ap','motivacao','pessoa','qual-pericia','data-pericia','del-origem','deposito','del-recebimento','data-enc-origem','num-proc','num-processo','data-dest','quem-recebeu','del-restituiu','data-ap','observacoes','deposito-outros'].forEach(id=>{
     const el=document.getElementById(id);if(el) el.value=id==='ano'?'2026':'';
   });
+  const dOW=document.getElementById('deposito-outros-wrap');if(dOW)dOW.style.display='none';
   document.getElementById('unidade').value='';
   document.getElementById('seq-wrap').style.display='none';
   document.getElementById('seq').value='';
@@ -1183,11 +1215,13 @@ function statusSelect(id, atual){
 function getStatusCls(v){return STATUS_CONFIG[v]?.cls||'status-custodiado';}
 
 function limparFiltrosLista(){
-  ['busca','filtro-unidade','filtro-status','filtro-mes','filtro-ano','filtro-data'].forEach(id=>{
+  ['busca','filtro-unidade','filtro-status','filtro-mes','filtro-ano','filtro-data','filtro-patio'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
   carregarLista();
 }
+
+const DEPOSITOS_FIXOS=['15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'];
 
 async function carregarLista(){
   const busca=(document.getElementById('busca').value||'').toLowerCase();
@@ -1196,6 +1230,7 @@ async function carregarLista(){
   const filtMes=document.getElementById('filtro-mes')?.value||'';
   const filtAno=document.getElementById('filtro-ano')?.value||'';
   const filtData=document.getElementById('filtro-data')?.value||'';
+  const filtPatio=document.getElementById('filtro-patio')?.value||'';
 
   document.getElementById('lista-conteudo').innerHTML='<div style="text-align:center;padding:2rem"><div class="spinner-sm" style="width:28px;height:28px;border-width:3px;margin:0 auto"></div></div>';
 
@@ -1203,6 +1238,7 @@ async function carregarLista(){
   if(busca) q=q.or(`placa.ilike.%${busca}%,modelo.ilike.%${busca}%,marca.ilike.%${busca}%,num_cadastro.ilike.%${busca}%`);
   if(filtUnidade) q=q.eq('unidade',filtUnidade);
   if(filtStatus) q=q.eq('destinacao',filtStatus);
+  if(filtPatio && filtPatio!=='__outros__') q=q.eq('local_deposito',filtPatio);
   if(filtData) q=q.eq('data_apreensao',filtData);
   else {
     if(filtAno) q=q.like('data_apreensao',filtAno+'%');
@@ -1221,17 +1257,54 @@ async function carregarLista(){
     const {data:dds}=await sb.from('veiculos_documentos').select('veiculo_id').in('veiculo_id',ids);
     (dds||[]).forEach(d=>{docCount[d.veiculo_id]=(docCount[d.veiculo_id]||0)+1;});
   }
-  if(!data||!data.length){
+  // Painel de pendentes de encaminhamento (custodiados na central com delegacia de origem diferente)
+  const pendentes = (data||[]).filter(r=>
+    (r.destinacao==='CUSTODIADO'||!r.destinacao) &&
+    r.local_deposito==='15ª DSPC Central – Patos' &&
+    r.delegacia_origem && r.delegacia_origem.trim()!==''
+  );
+  const painelEl=document.getElementById('painel-pendentes');
+  if(pendentes.length>0 && !filtPatio){
+    painelEl.style.display='block';
+    // Agrupar por delegacia de origem
+    const porDel={};
+    pendentes.forEach(r=>{const d=r.delegacia_origem||'Sem origem';porDel[d]=(porDel[d]||[]);porDel[d].push(r);});
+    document.getElementById('painel-pendentes-conteudo').innerHTML=
+      Object.entries(porDel).sort((a,b)=>b[1].length-a[1].length).map(([del,veics])=>
+        `<div style="margin-bottom:4px">📍 <strong>${del}</strong>: ${veics.length} veículo(s) aguardando — `+
+        veics.map(v=>`<span style="font-family:monospace;background:#fef3c7;padding:1px 5px;border-radius:3px;font-size:12px">${v.placa||v.num_cadastro||'s/p'}</span>`).join(' ')+
+        `</div>`
+      ).join('');
+  } else {
+    painelEl.style.display='none';
+  }
+
+  // Filtro "Outros" aplicado no lado cliente
+  let dadosFiltrados = filtPatio==='__outros__'
+    ? (data||[]).filter(r=>r.local_deposito&&!DEPOSITOS_FIXOS.includes(r.local_deposito))
+    : (data||[]);
+
+  if(!dadosFiltrados.length){
     document.getElementById('lista-conteudo').innerHTML='<div class="empty"><svg viewBox="0 0 24 24"><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v10a2 2 0 0 1-2 2h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg><p>Nenhum veículo encontrado</p></div>';return;
   }
-  document.getElementById('lista-conteudo').innerHTML='<div class="table-wrap"><table><thead><tr><th style="width:110px">Nº Cadastro</th><th style="width:90px">Placa</th><th>Veículo</th><th style="width:50px;text-align:center">📷</th><th style="width:50px;text-align:center">📄</th><th style="width:110px">Data Apreensão</th><th style="width:90px">Situação</th><th></th></tr></thead><tbody>'
-    +data.map((r,i)=>`<tr>
+
+  // Badge de pátio colorido
+  function patioBadge(dep){
+    if(!dep) return '<span style="color:var(--text-muted);font-size:11px">—</span>';
+    const cores={'15ª DSPC Central – Patos':'background:#dbeafe;color:#1e40af','DRF':'background:#ede9fe;color:#5b21b6','DHE':'background:#fce7f3;color:#9d174d','São Mamede':'background:#dcfce7;color:#166534','Santa Luzia':'background:#fef3c7;color:#92400e','Teixeira':'background:#ffedd5;color:#9a3412'};
+    const style=cores[dep]||'background:#f1f5f9;color:#334155';
+    return `<span style="font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600;${style}">${dep}</span>`;
+  }
+
+  document.getElementById('lista-conteudo').innerHTML='<div class="table-wrap"><table><thead><tr><th style="width:110px">Nº Cadastro</th><th style="width:90px">Placa</th><th>Veículo</th><th style="width:50px;text-align:center">📷</th><th style="width:50px;text-align:center">📄</th><th style="width:110px">Data Apreensão</th><th style="width:110px">Pátio</th><th style="width:90px">Situação</th><th></th></tr></thead><tbody>'
+    +dadosFiltrados.map((r,i)=>`<tr>
       <td><code style="font-size:12px;background:var(--bg);padding:2px 6px;border-radius:4px">${r.num_cadastro||'—'}</code></td>
       <td><strong>${r.placa}</strong></td>
       <td style="font-size:13px">${r.marca} ${r.modelo}${r.cor?' · '+r.cor:''}<br><span style="font-size:11px;color:var(--text-muted)" title="${r.num_procedimento||''}">${r.num_procedimento||''}</span></td>
       <td style="text-align:center">${fotoCount[r.id]?'<span class="badge badge-blue" style="font-size:11px">'+fotoCount[r.id]+'</span>':'<span style="color:var(--text-muted);font-size:12px">—</span>'}</td>
       <td style="text-align:center">${docCount[r.id]?'<span class="badge" style="background:var(--teal-100,#CCFBF1);color:var(--teal-700,#0F766E);font-size:11px;padding:3px 8px;border-radius:12px;font-weight:600">'+docCount[r.id]+'</span>':'<span style="color:var(--text-muted);font-size:12px">—</span>'}</td>
       <td style="font-size:12px">${r.data_apreensao?new Date(r.data_apreensao+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td>
+      <td>${patioBadge(r.local_deposito)}</td>
       <td>${statusSelect(r.id, r.destinacao||'CUSTODIADO')}</td>
       <td style="white-space:nowrap;padding-right:12px">
          <button class="btn" style="padding:5px 10px;font-size:12px" onclick="verFicha(${r.id})">Ver ficha</button>
@@ -2313,7 +2386,12 @@ async function abrirEditar(id){
     <div class="sec-title">Polícia Civil</div>
     <div class="form-grid" style="margin-bottom:14px">
       <div class="field"><label>Delegacia de origem</label><input type="text" id="edit-del-origem" value="${r.delegacia_origem||''}"></div>
-      <div class="field"><label>Local do depósito</label><input type="text" id="edit-deposito" value="${r.local_deposito||''}"></div>
+      <div class="field"><label>Local do depósito</label>
+        <select id="edit-deposito" onchange="document.getElementById('edit-deposito-outros-wrap').style.display=this.value==='Outros'?'block':'none'">
+          ${['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira','Outros'].map(op=>`<option value="${op}"${(r.local_deposito||'')===(op||'')||(op==='Outros'&&r.local_deposito&&!['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)&&op==='Outros')?' selected':''}>${op||'— Selecione —'}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field" id="edit-deposito-outros-wrap" style="display:${r.local_deposito&&!['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)?'block':'none'}"><label>Especificar outro local</label><input type="text" id="edit-deposito-outros" placeholder="Informe o local..." value="${r.local_deposito&&!['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)?r.local_deposito||'':''}"></div>
       <div class="field"><label>Nº Procedimento</label><input type="text" id="edit-num-proc" value="${r.num_procedimento||''}"></div>
       <div class="field"><label>Nº Processo</label><input type="text" id="edit-num-processo" value="${r.num_processo||''}"></div>
     </div>
@@ -2466,7 +2544,7 @@ async function salvarEditar(){
     qual_pericia:      document.getElementById('edit-qual-pericia')?.value.trim()||'',
     data_pericia:      document.getElementById('edit-data-pericia')?.value||null,
     delegacia_origem:  document.getElementById('edit-del-origem').value.trim(),
-    local_deposito:    document.getElementById('edit-deposito').value.trim(),
+    local_deposito:    (document.getElementById('edit-deposito').value==='Outros'?document.getElementById('edit-deposito-outros').value.trim():document.getElementById('edit-deposito').value.trim()),
     num_procedimento:  document.getElementById('edit-num-proc').value.trim(),
     num_processo:      document.getElementById('edit-num-processo').value.trim(),
     destinacao:        document.getElementById('edit-destinacao').value,
