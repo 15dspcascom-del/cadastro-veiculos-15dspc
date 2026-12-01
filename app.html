@@ -309,7 +309,7 @@ tr:hover td{background:var(--bg)}
         <div class="field"><label>Local do depósito</label>
           <select id="deposito">
             <option value="">— Selecione —</option>
-            <option value="15ª DSPC Central – Patos">15ª DSPC Central – Patos</option>
+            <option value="15ª DSPC – Patos">15ª DSPC – Patos</option>
             <option value="DRF">DRF</option>
             <option value="DHE">DHE</option>
             <option value="São Mamede">São Mamede</option>
@@ -409,7 +409,7 @@ tr:hover td{background:var(--bg)}
           <label style="font-size:11px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px">📍 Pátio / Depósito</label>
           <select id="filtro-patio" onchange="carregarLista()" style="font-size:13px">
             <option value="">Todos os locais</option>
-            <option value="15ª DSPC Central – Patos">15ª DSPC Central – Patos</option>
+            <option value="15ª DSPC – Patos">15ª DSPC – Patos</option>
             <option value="DRF">DRF</option>
             <option value="DHE">DHE</option>
             <option value="São Mamede">São Mamede</option>
@@ -1221,7 +1221,7 @@ function limparFiltrosLista(){
   carregarLista();
 }
 
-const DEPOSITOS_FIXOS=['15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'];
+const DEPOSITOS_FIXOS=['15ª DSPC – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'];
 
 async function carregarLista(){
   const busca=(document.getElementById('busca').value||'').toLowerCase();
@@ -1260,7 +1260,7 @@ async function carregarLista(){
   // Painel de pendentes de encaminhamento (custodiados na central com delegacia de origem diferente)
   const pendentes = (data||[]).filter(r=>
     (r.destinacao==='CUSTODIADO'||!r.destinacao) &&
-    r.local_deposito==='15ª DSPC Central – Patos' &&
+    r.local_deposito==='15ª DSPC – Patos' &&
     r.delegacia_origem && r.delegacia_origem.trim()!==''
   );
   const painelEl=document.getElementById('painel-pendentes');
@@ -1291,7 +1291,7 @@ async function carregarLista(){
   // Badge de pátio colorido
   function patioBadge(dep){
     if(!dep) return '<span style="color:var(--text-muted);font-size:11px">—</span>';
-    const cores={'15ª DSPC Central – Patos':'background:#dbeafe;color:#1e40af','DRF':'background:#ede9fe;color:#5b21b6','DHE':'background:#fce7f3;color:#9d174d','São Mamede':'background:#dcfce7;color:#166534','Santa Luzia':'background:#fef3c7;color:#92400e','Teixeira':'background:#ffedd5;color:#9a3412'};
+    const cores={'15ª DSPC – Patos':'background:#dbeafe;color:#1e40af','DRF':'background:#ede9fe;color:#5b21b6','DHE':'background:#fce7f3;color:#9d174d','São Mamede':'background:#dcfce7;color:#166534','Santa Luzia':'background:#fef3c7;color:#92400e','Teixeira':'background:#ffedd5;color:#9a3412'};
     const style=cores[dep]||'background:#f1f5f9;color:#334155';
     return `<span style="font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600;${style}">${dep}</span>`;
   }
@@ -1360,6 +1360,34 @@ async function verFicha(id){
       ).join('') + '</div>'
     : '<p style="font-size:13px;color:var(--text-muted);margin-top:6px">Nenhum documento anexado.</p>';
 
+  // Histórico de movimentações de pátio
+  const {data:movs} = await sb.from('veiculos_movimentacoes')
+    .select('*').eq('veiculo_id',id).order('alterado_em',{ascending:false});
+
+  const movsHtml = movs && movs.length
+    ? `<div style="margin-top:.5rem">` + movs.map((m,i)=>{
+        const fmtTs = v => v ? new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+        const isFirst = i === movs.length-1;
+        return `<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;${i<movs.length-1?'border-bottom:1px dashed var(--border)':''}">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:0">
+            <div style="width:10px;height:10px;border-radius:50%;background:${isFirst?'#94a3b8':'var(--blue-600)'};flex-shrink:0;margin-top:3px"></div>
+            ${i<movs.length-1?`<div style="width:2px;flex:1;background:var(--border);min-height:20px"></div>`:''}
+          </div>
+          <div style="flex:1;font-size:12px">
+            <div style="color:var(--text-muted);margin-bottom:2px">${fmtTs(m.alterado_em)} · <span style="color:var(--text-secondary)">${m.alterado_por||''}</span></div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              ${m.local_anterior
+                ? `<span style="background:#f1f5f9;color:#334155;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">${m.local_anterior}</span>
+                   <span style="color:var(--text-muted)">→</span>`
+                : `<span style="color:var(--text-muted);font-size:11px;font-style:italic">sem registro anterior</span>
+                   <span style="color:var(--text-muted)">→</span>`}
+              <span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">${m.local_novo||'—'}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('') + `</div>`
+    : `<p style="font-size:12px;color:var(--text-muted);margin:.25rem 0 0">Nenhuma movimentação registrada.</p>`;
+
   const conteudo = `
     <div style="background:var(--blue-50);border-radius:var(--radius);padding:14px;margin-bottom:1.25rem;border:1px solid var(--blue-200)">
       <div style="font-family:'Courier New',monospace;font-size:24px;font-weight:700;color:var(--blue-800)">${fmt(r.num_cadastro)}</div>
@@ -1386,6 +1414,8 @@ async function verFicha(id){
     <div class="sec-title">Destinação</div>
     ${dr('Situação',r.destinacao)}${dr('Data',fmtD(r.data_destinacao))}${dr('Quem recebeu',r.quem_recebeu)}${dr('Delegado',r.delegado_restituiu)}
     ${r.observacoes?`<div class="sec-title">Observações</div><div style="font-size:13px;padding:8px 0;line-height:1.6">${r.observacoes}</div>`:''}
+    <div class="sec-title" style="display:flex;align-items:center;gap:6px">🏍 Histórico de pátio <span style="font-size:11px;font-weight:400;color:var(--text-muted)">(${movs?.length||0} movimentações)</span></div>
+    ${movsHtml}
   `;
 
   document.getElementById('modal-conteudo').innerHTML=`
@@ -2257,15 +2287,18 @@ init();
 // MODAL EDITAR VEÍCULO + GERENCIAR FOTOS/DOCS
 // ══════════════════════════════════════════════════════
 let _editandoVeiculoId = null;
+let _depositoAnterior  = null;
 let _fotosNovas = [];
 let _docsNovos  = [];
 
 async function abrirEditar(id){
   _editandoVeiculoId = id;
+  _depositoAnterior  = null;
   _fotosNovas = [];
   _docsNovos  = [];
 
   const {data:r} = await sb.from('veiculos').select('*').eq('id',id).single();
+  _depositoAnterior = r?.local_deposito || null;
   const {data:fotos} = await sb.from('veiculos_fotos').select('*').eq('veiculo_id',id);
   const {data:docs}  = await sb.from('veiculos_documentos').select('*').eq('veiculo_id',id);
 
@@ -2388,10 +2421,10 @@ async function abrirEditar(id){
       <div class="field"><label>Delegacia de origem</label><input type="text" id="edit-del-origem" value="${r.delegacia_origem||''}"></div>
       <div class="field"><label>Local do depósito</label>
         <select id="edit-deposito" onchange="document.getElementById('edit-deposito-outros-wrap').style.display=this.value==='Outros'?'block':'none'">
-          ${['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira','Outros'].map(op=>`<option value="${op}"${(r.local_deposito||'')===(op||'')||(op==='Outros'&&r.local_deposito&&!['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)&&op==='Outros')?' selected':''}>${op||'— Selecione —'}</option>`).join('')}
+          ${['','15ª DSPC – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira','Outros'].map(op=>`<option value="${op}"${(r.local_deposito||'')===(op||'')||(op==='Outros'&&r.local_deposito&&!['','15ª DSPC – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)&&op==='Outros')?' selected':''}>${op||'— Selecione —'}</option>`).join('')}
         </select>
       </div>
-      <div class="field" id="edit-deposito-outros-wrap" style="display:${r.local_deposito&&!['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)?'block':'none'}"><label>Especificar outro local</label><input type="text" id="edit-deposito-outros" placeholder="Informe o local..." value="${r.local_deposito&&!['','15ª DSPC Central – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)?r.local_deposito||'':''}"></div>
+      <div class="field" id="edit-deposito-outros-wrap" style="display:${r.local_deposito&&!['','15ª DSPC – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)?'block':'none'}"><label>Especificar outro local</label><input type="text" id="edit-deposito-outros" placeholder="Informe o local..." value="${r.local_deposito&&!['','15ª DSPC – Patos','DRF','DHE','São Mamede','Santa Luzia','Teixeira'].includes(r.local_deposito)?r.local_deposito||'':''}"></div>
       <div class="field"><label>Nº Procedimento</label><input type="text" id="edit-num-proc" value="${r.num_procedimento||''}"></div>
       <div class="field"><label>Nº Processo</label><input type="text" id="edit-num-processo" value="${r.num_processo||''}"></div>
     </div>
@@ -2556,6 +2589,17 @@ async function salvarEditar(){
 
   const {error} = await sb.from('veiculos').update(updates).eq('id', id);
   if(error){ toast('Erro ao salvar: '+error.message,'err'); btn.disabled=false; btn.textContent='💾 Salvar alterações'; return; }
+
+  // Registrar movimentação de pátio se o local mudou
+  if(updates.local_deposito !== _depositoAnterior){
+    const {data:{user}} = await sb.auth.getUser();
+    await sb.from('veiculos_movimentacoes').insert({
+      veiculo_id:   id,
+      local_anterior: _depositoAnterior,
+      local_novo:     updates.local_deposito,
+      alterado_por:   user?.email || 'desconhecido'
+    });
+  }
 
   // Upload de novas fotos
   for(const f of _fotosNovas){
