@@ -1264,7 +1264,7 @@ async function carregarLista(){
     r.delegacia_origem && r.delegacia_origem.trim()!==''
   );
   const painelEl=document.getElementById('painel-pendentes');
-  if(pendentes.length>0 && !filtPatio){
+  if(pendentes.length>0 && !filtPatio && perfilAtual?.is_admin){
     painelEl.style.display='block';
     // Agrupar por delegacia de origem
     const porDel={};
