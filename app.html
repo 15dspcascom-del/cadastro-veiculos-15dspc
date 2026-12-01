@@ -1258,10 +1258,12 @@ async function carregarLista(){
     (dds||[]).forEach(d=>{docCount[d.veiculo_id]=(docCount[d.veiculo_id]||0)+1;});
   }
   // Painel de pendentes de encaminhamento (custodiados na central com delegacia de origem diferente)
+  const _delMesmoPredio = ['1ª DD','2ª DD','1DD','2DD','1ª DD Patos','2ª DD Patos','1ª DD de Patos','2ª DD de Patos'];
   const pendentes = (data||[]).filter(r=>
     (r.destinacao==='CUSTODIADO'||!r.destinacao) &&
     r.local_deposito==='15ª DSPC – Patos' &&
-    r.delegacia_origem && r.delegacia_origem.trim()!==''
+    r.delegacia_origem && r.delegacia_origem.trim()!=='' &&
+    !_delMesmoPredio.some(d=>r.delegacia_origem.trim().toLowerCase()===d.toLowerCase())
   );
   const painelEl=document.getElementById('painel-pendentes');
   if(pendentes.length>0 && !filtPatio && perfilAtual?.is_admin){
