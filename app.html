@@ -2311,7 +2311,8 @@ async function abrirEditar(id){
 
   const {data:r} = await sb.from('veiculos').select('*').eq('id',id).single();
   _depositoAnterior   = r?.local_deposito || null;
-  _destinacaoAnterior = r?.destinacao     || null;
+  // Normaliza: se null/vazio, usa o primeiro valor do select (que o browser vai mostrar)
+  _destinacaoAnterior = r?.destinacao || 'CUSTODIADO';
   const {data:fotos} = await sb.from('veiculos_fotos').select('*').eq('veiculo_id',id);
   const {data:docs}  = await sb.from('veiculos_documentos').select('*').eq('veiculo_id',id);
 
@@ -2605,7 +2606,7 @@ async function salvarEditar(){
 
   // Registrar movimentações (pátio e/ou destinação)
   const mudouDeposito   = (updates.local_deposito||'') !== (_depositoAnterior||'');
-  const mudouDestinacao = (updates.destinacao||'')      !== (_destinacaoAnterior||'');
+  const mudouDestinacao = (updates.destinacao||'CUSTODIADO') !== (_destinacaoAnterior||'CUSTODIADO');
   if(mudouDeposito || mudouDestinacao){
     const {data:{user}} = await sb.auth.getUser();
     const inserts = [];
