@@ -2604,8 +2604,8 @@ async function salvarEditar(){
   if(error){ toast('Erro ao salvar: '+error.message,'err'); btn.disabled=false; btn.textContent='💾 Salvar alterações'; return; }
 
   // Registrar movimentações (pátio e/ou destinação)
-  const mudouDeposito   = updates.local_deposito !== _depositoAnterior;
-  const mudouDestinacao = updates.destinacao      !== _destinacaoAnterior;
+  const mudouDeposito   = (updates.local_deposito||'') !== (_depositoAnterior||'');
+  const mudouDestinacao = (updates.destinacao||'')      !== (_destinacaoAnterior||'');
   if(mudouDeposito || mudouDestinacao){
     const {data:{user}} = await sb.auth.getUser();
     const inserts = [];
@@ -2623,7 +2623,10 @@ async function salvarEditar(){
       local_novo:     updates.destinacao,
       alterado_por:   user?.email || 'desconhecido'
     });
-    if(inserts.length) await sb.from('veiculos_movimentacoes').insert(inserts);
+    if(inserts.length){
+      const {error:movErr} = await sb.from('veiculos_movimentacoes').insert(inserts);
+      if(movErr) console.error('Erro ao registrar movimentação:', movErr.message, movErr);
+    }
   }
 
   // Upload de novas fotos
