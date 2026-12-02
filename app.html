@@ -1362,28 +1362,36 @@ async function verFicha(id){
       ).join('') + '</div>'
     : '<p style="font-size:13px;color:var(--text-muted);margin-top:6px">Nenhum documento anexado.</p>';
 
-  // Histórico de movimentações de pátio
+  // Histórico de movimentações (pátio + destinação)
   const {data:movs} = await sb.from('veiculos_movimentacoes')
     .select('*').eq('veiculo_id',id).order('alterado_em',{ascending:false});
+
+  const _tipoMov = tipo => tipo==='destinacao'
+    ? {icon:'🔄',label:'Situação',cor:'#f0fdf4',corBadge:'background:#dcfce7;color:#166534'}
+    : {icon:'📍',label:'Pátio',   cor:'#eff6ff',corBadge:'background:#dbeafe;color:#1e40af'};
 
   const movsHtml = movs && movs.length
     ? `<div style="margin-top:.5rem">` + movs.map((m,i)=>{
         const fmtTs = v => v ? new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
         const isFirst = i === movs.length-1;
+        const t = _tipoMov(m.tipo);
         return `<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;${i<movs.length-1?'border-bottom:1px dashed var(--border)':''}">
           <div style="display:flex;flex-direction:column;align-items:center;gap:0">
             <div style="width:10px;height:10px;border-radius:50%;background:${isFirst?'#94a3b8':'var(--blue-600)'};flex-shrink:0;margin-top:3px"></div>
             ${i<movs.length-1?`<div style="width:2px;flex:1;background:var(--border);min-height:20px"></div>`:''}
           </div>
           <div style="flex:1;font-size:12px">
-            <div style="color:var(--text-muted);margin-bottom:2px">${fmtTs(m.alterado_em)} · <span style="color:var(--text-secondary)">${m.alterado_por||''}</span></div>
+            <div style="color:var(--text-muted);margin-bottom:2px">
+              <span style="font-size:11px;background:${t.cor};padding:1px 6px;border-radius:8px;margin-right:5px">${t.icon} ${t.label}</span>
+              ${fmtTs(m.alterado_em)} · <span style="color:var(--text-secondary)">${m.alterado_por||''}</span>
+            </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               ${m.local_anterior
                 ? `<span style="background:#f1f5f9;color:#334155;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">${m.local_anterior}</span>
                    <span style="color:var(--text-muted)">→</span>`
                 : `<span style="color:var(--text-muted);font-size:11px;font-style:italic">sem registro anterior</span>
                    <span style="color:var(--text-muted)">→</span>`}
-              <span style="background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">${m.local_novo||'—'}</span>
+              <span style="${t.corBadge};padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">${m.local_novo||'—'}</span>
             </div>
           </div>
         </div>`;
@@ -1416,7 +1424,7 @@ async function verFicha(id){
     <div class="sec-title">Destinação</div>
     ${dr('Situação',r.destinacao)}${dr('Data',fmtD(r.data_destinacao))}${dr('Quem recebeu',r.quem_recebeu)}${dr('Delegado',r.delegado_restituiu)}
     ${r.observacoes?`<div class="sec-title">Observações</div><div style="font-size:13px;padding:8px 0;line-height:1.6">${r.observacoes}</div>`:''}
-    <div class="sec-title" style="display:flex;align-items:center;gap:6px">🏍 Histórico de pátio <span style="font-size:11px;font-weight:400;color:var(--text-muted)">(${movs?.length||0} movimentações)</span></div>
+    <div class="sec-title" style="display:flex;align-items:center;gap:6px">📋 Histórico de movimentações <span style="font-size:11px;font-weight:400;color:var(--text-muted)">(${movs?.length||0} registros)</span></div>
     ${movsHtml}
   `;
 
@@ -2288,19 +2296,22 @@ init();
 // ══════════════════════════════════════════════════════
 // MODAL EDITAR VEÍCULO + GERENCIAR FOTOS/DOCS
 // ══════════════════════════════════════════════════════
-let _editandoVeiculoId = null;
-let _depositoAnterior  = null;
+let _editandoVeiculoId     = null;
+let _depositoAnterior      = null;
+let _destinacaoAnterior    = null;
 let _fotosNovas = [];
 let _docsNovos  = [];
 
 async function abrirEditar(id){
   _editandoVeiculoId = id;
-  _depositoAnterior  = null;
+  _depositoAnterior   = null;
+  _destinacaoAnterior = null;
   _fotosNovas = [];
   _docsNovos  = [];
 
   const {data:r} = await sb.from('veiculos').select('*').eq('id',id).single();
-  _depositoAnterior = r?.local_deposito || null;
+  _depositoAnterior   = r?.local_deposito || null;
+  _destinacaoAnterior = r?.destinacao     || null;
   const {data:fotos} = await sb.from('veiculos_fotos').select('*').eq('veiculo_id',id);
   const {data:docs}  = await sb.from('veiculos_documentos').select('*').eq('veiculo_id',id);
 
@@ -2592,15 +2603,27 @@ async function salvarEditar(){
   const {error} = await sb.from('veiculos').update(updates).eq('id', id);
   if(error){ toast('Erro ao salvar: '+error.message,'err'); btn.disabled=false; btn.textContent='💾 Salvar alterações'; return; }
 
-  // Registrar movimentação de pátio se o local mudou
-  if(updates.local_deposito !== _depositoAnterior){
+  // Registrar movimentações (pátio e/ou destinação)
+  const mudouDeposito   = updates.local_deposito !== _depositoAnterior;
+  const mudouDestinacao = updates.destinacao      !== _destinacaoAnterior;
+  if(mudouDeposito || mudouDestinacao){
     const {data:{user}} = await sb.auth.getUser();
-    await sb.from('veiculos_movimentacoes').insert({
-      veiculo_id:   id,
+    const inserts = [];
+    if(mudouDeposito) inserts.push({
+      veiculo_id:     id,
+      tipo:           'patio',
       local_anterior: _depositoAnterior,
       local_novo:     updates.local_deposito,
       alterado_por:   user?.email || 'desconhecido'
     });
+    if(mudouDestinacao) inserts.push({
+      veiculo_id:     id,
+      tipo:           'destinacao',
+      local_anterior: _destinacaoAnterior,
+      local_novo:     updates.destinacao,
+      alterado_por:   user?.email || 'desconhecido'
+    });
+    if(inserts.length) await sb.from('veiculos_movimentacoes').insert(inserts);
   }
 
   // Upload de novas fotos
