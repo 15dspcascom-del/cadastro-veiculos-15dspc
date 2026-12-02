@@ -2606,6 +2606,8 @@ async function salvarEditar(){
   // Registrar movimentações (pátio e/ou destinação)
   const mudouDeposito   = (updates.local_deposito||'') !== (_depositoAnterior||'');
   const mudouDestinacao = (updates.destinacao||'')      !== (_destinacaoAnterior||'');
+  console.log('[MOV] depositoAnterior:', _depositoAnterior, '→', updates.local_deposito, '| mudou:', mudouDeposito);
+  console.log('[MOV] destinacaoAnterior:', _destinacaoAnterior, '→', updates.destinacao, '| mudou:', mudouDestinacao);
   if(mudouDeposito || mudouDestinacao){
     const {data:{user}} = await sb.auth.getUser();
     const inserts = [];
